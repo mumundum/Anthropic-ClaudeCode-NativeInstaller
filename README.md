@@ -1,1 +1,46 @@
-﻿# Anthropic-ClaudeCode-NativeInstaller
+﻿# Intune package: Anthropic-ClaudeCode-NativeInstaller
+
+This package installs the bundled Claude Code native build per user. The included
+binary is pinned by version, Authenticode signer, and SHA-256 in
+`intune-package.json`. It targets x64 Windows; do not assign it to ARM64 devices.
+
+## Create the `.intunewin` file
+
+Download Microsoft's [Win32 Content Prep Tool](https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool).
+The packaging script verifies its Microsoft signature, stages only the required
+files in a temporary directory, and keeps the `.intunewin` output separate from
+the repository source.
+
+```powershell
+.\package-intune.ps1 `
+  -IntuneWinAppUtilPath "C:\path\to\IntuneWinAppUtil.exe" `
+  -OutputDirectory "C:\path\to\intune-output"
+```
+
+Upload the resulting `.intunewin` file as a Windows app (Win32) in Intune.
+
+## Intune app settings
+
+- **Install command:** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-intune.ps1`
+- **Uninstall command:** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall-intune.ps1`
+- **Install behavior:** User
+- **Device architecture requirement:** x64
+- **Detection rule:** Use a custom detection script with `detect-intune.ps1`; configure it to run in 64-bit PowerShell.
+- **Assignment:** Assign to user groups, since the native installation is per-user.
+
+The uninstall removes only the native launcher and version files under the
+current user's `.local` directory. It intentionally leaves `.claude` settings,
+credentials, and history untouched.
+
+## Release updates
+
+For each approved release, replace `claude.exe` with the official x64 binary and
+update `version`, `fileVersion`, and `sha256` in `intune-package.json`. Verify
+the expected Anthropic Authenticode signer before publishing, then rebuild and
+upload the package. Update the Intune app's detection version at the same time.
+
+If Intune is the organization's update channel, enforce `DISABLE_UPDATES=1` in
+Claude Code's managed settings so the app does not update outside Intune. See
+[Anthropic's update controls](https://code.claude.com/docs/en/setup#disable-auto-updates).
+The app also requires access to Anthropic services at runtime; see the
+[enterprise network configuration](https://code.claude.com/docs/en/network-config).
