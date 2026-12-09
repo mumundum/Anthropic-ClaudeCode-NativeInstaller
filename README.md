@@ -18,6 +18,9 @@ the repository source.
 ```
 
 Upload the resulting `.intunewin` file as a Windows app (Win32) in Intune.
+The installer writes a transcript to `%TEMP%\ClaudeCode-Intune-install.log`
+for troubleshooting. On the affected user's device, check that file after a
+failed install.
 
 ## Intune app settings
 
