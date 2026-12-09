@@ -1,8 +1,10 @@
 ﻿# Intune package: Anthropic-ClaudeCode-NativeInstaller
 
-This package installs the bundled Claude Code native build per user. The included
-binary is pinned by version, Authenticode signer, and SHA-256 in
-`intune-package.json`. It targets x64 Windows; do not assign it to ARM64 devices.
+This package installs the bundled Claude Code executable per user without
+downloading anything during installation. The included binary is pinned by
+version, Authenticode signer, and SHA-256 in `intune-package.json`. It targets
+x64 Windows; do not assign it to ARM64 devices. Claude Code still needs access
+to Anthropic services when users run it.
 
 ## Create the `.intunewin` file
 
@@ -31,9 +33,11 @@ failed install.
 - **Detection rule:** Use a custom detection script with `detect-intune.ps1`; configure it to run in 64-bit PowerShell.
 - **Assignment:** Assign to user groups, since the native installation is per-user.
 
-The uninstall removes only the native launcher and version files under the
-current user's `.local` directory. It intentionally leaves `.claude` settings,
-credentials, and history untouched.
+The installer puts the verified executable in `%USERPROFILE%\.local\bin` and
+adds that directory to the user's PATH; users should open a new terminal after
+installation. The uninstall removes that executable and its PATH entry. It
+intentionally leaves existing version files, `.claude` settings, credentials,
+and history untouched.
 
 ## Release updates
 

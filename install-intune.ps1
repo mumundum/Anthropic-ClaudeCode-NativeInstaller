@@ -38,22 +38,40 @@ try {
         throw 'Package binary SHA-256 does not match intune-package.json.'
     }
 
-    Write-Output "Installing Claude Code $($config.version) for $env:USERNAME..."
-    & $binaryPath install $config.version
-    $installExitCode = $LASTEXITCODE
-    if ($installExitCode -ne 0) {
-        throw "Claude Code install failed with exit code $installExitCode."
-    }
+    $installDirectory = Join-Path $env:USERPROFILE '.local\bin'
+    $installedBinary = Join-Path $installDirectory 'claude.exe'
+    $stagedBinary = Join-Path $installDirectory ('.claude-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    New-Item -ItemType Directory -Path $installDirectory -Force | Out-Null
 
-    $installedBinary = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
-    if (-not (Test-Path -LiteralPath $installedBinary -PathType Leaf)) {
-        throw "Install completed but the expected launcher was not found: $installedBinary"
+    try {
+        Write-Output "Installing Claude Code $($config.version) for $env:USERNAME without a network download..."
+        Copy-Item -LiteralPath $binaryPath -Destination $stagedBinary
+        $stagedHash = (Get-FileHash -LiteralPath $stagedBinary -Algorithm SHA256).Hash
+        if ($stagedHash -ne $config.sha256) {
+            throw 'Staged Claude Code binary failed SHA-256 verification.'
+        }
+
+        Move-Item -LiteralPath $stagedBinary -Destination $installedBinary -Force
+    }
+    finally {
+        if (Test-Path -LiteralPath $stagedBinary) {
+            Remove-Item -LiteralPath $stagedBinary -Force
+        }
     }
 
     $installedVersion = & $installedBinary --version
     $versionExitCode = $LASTEXITCODE
     if ($versionExitCode -ne 0 -or $installedVersion -notmatch "^$([regex]::Escape($config.version))\s") {
         throw "Installed version check failed. Expected $($config.version); got '$installedVersion'."
+    }
+
+    $userPath = [Environment]::GetEnvironmentVariable('Path', [EnvironmentVariableTarget]::User)
+    $pathEntries = @($userPath -split ';' | Where-Object { $_ })
+    if (-not ($pathEntries | Where-Object { $_.TrimEnd('\') -ieq $installDirectory.TrimEnd('\') })) {
+        $updatedPath = (@($pathEntries) + $installDirectory) -join ';'
+        [Environment]::SetEnvironmentVariable('Path', $updatedPath, [EnvironmentVariableTarget]::User)
+        New-Item -ItemType File -Path (Join-Path $installDirectory '.claude-intune-path-added') -Force | Out-Null
+        Write-Output 'Added Claude Code to the user PATH. Open a new terminal to use the claude command.'
     }
 
     Write-Output "Claude Code $($config.version) installed successfully."

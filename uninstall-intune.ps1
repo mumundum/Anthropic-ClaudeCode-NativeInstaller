@@ -6,15 +6,21 @@ if ($identity.User.Value -eq 'S-1-5-18') {
     throw 'Run this uninstall in the Intune user context, not as SYSTEM.'
 }
 
-$paths = @(
-    (Join-Path $env:USERPROFILE '.local\bin\claude.exe'),
-    (Join-Path $env:USERPROFILE '.local\share\claude')
-)
-
-foreach ($path in $paths) {
-    if (Test-Path -LiteralPath $path) {
-        Remove-Item -LiteralPath $path -Recurse -Force
-    }
+$installDirectory = Join-Path $env:USERPROFILE '.local\bin'
+$installedBinary = Join-Path $installDirectory 'claude.exe'
+if (Test-Path -LiteralPath $installedBinary) {
+    Remove-Item -LiteralPath $installedBinary -Force
 }
 
-Write-Output 'Claude Code binaries removed. User settings and history were preserved.'
+$pathMarker = Join-Path $installDirectory '.claude-intune-path-added'
+if (Test-Path -LiteralPath $pathMarker) {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', [EnvironmentVariableTarget]::User)
+    $pathEntries = @($userPath -split ';' | Where-Object { $_ })
+    $updatedPath = @($pathEntries | Where-Object { $_.TrimEnd('\') -ine $installDirectory.TrimEnd('\') }) -join ';'
+    if ($updatedPath -ne $userPath) {
+        [Environment]::SetEnvironmentVariable('Path', $updatedPath, [EnvironmentVariableTarget]::User)
+    }
+    Remove-Item -LiteralPath $pathMarker -Force
+}
+
+Write-Output 'Claude Code executable removed. User settings and history were preserved.'
