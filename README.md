@@ -30,7 +30,7 @@ failed install.
 - **Uninstall command:** `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\uninstall-intune.ps1`
 - **Install behavior:** User
 - **Device architecture requirement:** x64
-- **Detection rule:** Use a custom detection script with `detect-intune.ps1`; configure it to run in 64-bit PowerShell.
+- **Detection rule:** Upload `detect-intune.ps1` as a custom detection script. Set **Run script as 32-bit process on 64-bit clients** to **No**. The script checks the installed executable's file version and is standalone; it does not need `intune-package.json` alongside it.
 - **Assignment:** Assign to user groups, since the native installation is per-user.
 
 The installer puts the verified executable in `%USERPROFILE%\.local\bin` and
@@ -44,7 +44,8 @@ and history untouched.
 For each approved release, replace `claude.exe` with the official x64 binary and
 update `version`, `fileVersion`, and `sha256` in `intune-package.json`. Verify
 the expected Anthropic Authenticode signer before publishing, then rebuild and
-upload the package. Update the Intune app's detection version at the same time.
+upload the package. Update `expectedFileVersion` in `detect-intune.ps1` and
+upload the updated detection script to Intune at the same time.
 
 If Intune is the organization's update channel, enforce `DISABLE_UPDATES=1` in
 Claude Code's managed settings so the app does not update outside Intune. See
